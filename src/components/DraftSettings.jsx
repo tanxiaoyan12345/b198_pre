@@ -5,6 +5,10 @@ const DraftSettings = ({ settings, onUpdateSettings, onClose, isCommissioner, pl
   const [localSettings, setLocalSettings] = useState(settings);
   const [draggedIndex, setDraggedIndex] = useState(null);
 
+  if (!localSettings.punishmentMode) {
+    localSettings.punishmentMode = 'none';
+  }
+
   // Initialize manual draft order if not set
   if (localSettings.draftOrder === 'manual' && !localSettings.manualDraftOrder) {
     localSettings.manualDraftOrder = players.map(p => p.name || p).filter(Boolean);
@@ -118,7 +122,7 @@ const DraftSettings = ({ settings, onUpdateSettings, onClose, isCommissioner, pl
                 Timer Punishment
               </span>
               <span className="font-bold capitalize">
-                {settings.punishmentMode === 'none' ? 'None' : 
+                {(settings.punishmentMode || 'none') === 'none' ? 'None' : 
                  settings.punishmentMode === 'autodraft' ? 'Auto Draft' : 'Mock Mode'}
               </span>
             </div>

@@ -3,10 +3,6 @@ import { useEffect, useRef, useState } from "react";
 import PlayerSticker from "./PlayerSticker";
 import SplashScreen from "./SplashScreen";
 import chimeSound from "../assets/chime.mp3";
-import badSound1 from "../assets/bad/Fail Sound Effect.mp3";
-import badSound2 from "../assets/bad/Fail! (sound effect).mp3";
-import badSound3 from "../assets/bad/How many times do we have to teach you this lesson old man green screen.mp3";
-import badSound4 from "../assets/bad/Oh Brother, this guy stinks!.mp3";
 
 const defaultTeamColors = [
   '#3B82F6', // Blue
@@ -23,7 +19,9 @@ const defaultTeamColors = [
   '#A855F7'  // Violet
 ];
 
-const badSounds = [badSound1, badSound2, badSound3, badSound4];
+const badSounds = Object.values(
+  import.meta.glob("../assets/bad/*", { eager: true, import: "default" })
+).filter((v) => typeof v === "string");
 
 const DraftBoard = ({ draftState, draftSettings, players, teamColors = {}, onAutoDraft }) => {
   const { draftOrder, picks, currentPick, currentPlayer, started, finished } = draftState;
@@ -38,6 +36,9 @@ const DraftBoard = ({ draftState, draftSettings, players, teamColors = {}, onAut
   const audioRef = useRef(null);
   const badAudioRef = useRef(null);
   const mockTimerRef = useRef(null);
+  const autoDraftTimeoutRef = useRef(null);
+  const punishmentActiveRef = useRef(false);
+  const autoDraftPickOverallRef = useRef(null);
   const [isPunishmentActive, setIsPunishmentActive] = useState(false);
 
   // Initialize audio
@@ -64,6 +65,9 @@ const DraftBoard = ({ draftState, draftSettings, players, teamColors = {}, onAut
       if (mockTimerRef.current) {
         clearInterval(mockTimerRef.current);
       }
+      if (autoDraftTimeoutRef.current) {
+        clearTimeout(autoDraftTimeoutRef.current);
+      }
     };
   }, []);
 
@@ -74,13 +78,13 @@ const DraftBoard = ({ draftState, draftSettings, players, teamColors = {}, onAut
     if (picks.length > lastPickCount && (lastPickCount > 0 || (lastPickCount === 0 && picks.length === 1))) {
       // A new pick was made
       const latestPick = picks[picks.length - 1];
-      const teamColor = teamColors[latestPick.team];
       
       // Stop any active punishment
       stopPunishment();
       
-      // Play chime sound
-      if (audioRef.current) {
+      if (autoDraftPickOverallRef.current && latestPick.overall === autoDraftPickOverallRef.current) {
+        autoDraftPickOverallRef.current = null;
+      } else if (audioRef.current) {
         audioRef.current.currentTime = 0;
         audioRef.current.play().catch(console.error);
       }
@@ -106,25 +110,37 @@ const DraftBoard = ({ draftState, draftSettings, players, teamColors = {}, onAut
 
   // Handle timer punishment
   const handleTimerPunishment = () => {
-    if (!punishmentMode || punishmentMode === 'none') {
+    const mode = punishmentMode || 'none';
+    if (mode === 'none') {
       return; // No punishment, just reset timer
     }
 
+    if (punishmentActiveRef.current) {
+      return;
+    }
+
+    punishmentActiveRef.current = true;
     setIsPunishmentActive(true);
     
-    if (punishmentMode === 'autodraft') {
+    if (mode === 'autodraft') {
       playBadSound();
-      // Auto-draft will be handled by parent component
-      // This will trigger the auto-draft logic
-      setTimeout(() => {
+      autoDraftPickOverallRef.current = currentPick + 1;
+      if (autoDraftTimeoutRef.current) {
+        clearTimeout(autoDraftTimeoutRef.current);
+      }
+      autoDraftTimeoutRef.current = setTimeout(() => {
         if (onAutoDraft) {
           onAutoDraft();
         }
+        autoDraftTimeoutRef.current = null;
+        punishmentActiveRef.current = false;
         setIsPunishmentActive(false);
       }, 2000);
-    } else if (punishmentMode === 'mock') {
+    } else if (mode === 'mock') {
       playBadSound();
-      // Start mock timer - play bad sound every 10 seconds
+      if (mockTimerRef.current) {
+        clearInterval(mockTimerRef.current);
+      }
       mockTimerRef.current = setInterval(() => {
         playBadSound();
       }, 10000);
@@ -133,10 +149,15 @@ const DraftBoard = ({ draftState, draftSettings, players, teamColors = {}, onAut
 
   // Stop punishment
   const stopPunishment = () => {
+    punishmentActiveRef.current = false;
     setIsPunishmentActive(false);
     if (mockTimerRef.current) {
       clearInterval(mockTimerRef.current);
       mockTimerRef.current = null;
+    }
+    if (autoDraftTimeoutRef.current) {
+      clearTimeout(autoDraftTimeoutRef.current);
+      autoDraftTimeoutRef.current = null;
     }
   };
 
@@ -188,7 +209,9 @@ const DraftBoard = ({ draftState, draftSettings, players, teamColors = {}, onAut
       const timer = setInterval(() => {
         setTimeLeft(prev => {
           if (prev <= 1) {
-            // Time ran out - handle punishment
+            if ((punishmentMode || 'none') === 'mock' && punishmentActiveRef.current) {
+              return prev;
+            }
             handleTimerPunishment();
             if (punishmentMode === 'none') {
               return timePerPick; // Reset when time runs out

@@ -44,7 +44,8 @@ export default function Host() {
     timePerPick: 90,
     draftOrder: 'random',
     numRounds: 16,
-    draftStarted: false
+    draftStarted: false,
+    punishmentMode: 'none'
   });
   const [draftState, setDraftState] = useState({
     started: false,
@@ -139,11 +140,14 @@ export default function Host() {
     socket.on("room_state", ({ players, commissioner, draftSettings, draftState, teamColors }) => {
       setPlayers(players || []);
       setCommissioner(commissioner);
-      setDraftSettings(draftSettings || {
+      setDraftSettings({
         timePerPick: 90,
         draftOrder: 'random',
         numRounds: 16,
-        draftStarted: false
+        draftStarted: false,
+        punishmentMode: 'none',
+        ...(draftSettings || {}),
+        punishmentMode: draftSettings?.punishmentMode || 'none'
       });
       setDraftState(draftState || {
         started: false,

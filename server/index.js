@@ -16,6 +16,7 @@ const defaultDraftSettings = {
   draftOrder: 'random', // 'random' or 'manual'
   numRounds: 16,
   draftStarted: false,
+  punishmentMode: 'none',
   manualDraftOrder: [] // Array of player names in desired order
 };
 
