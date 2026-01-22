@@ -34,7 +34,8 @@ export default function Join() {
     timePerPick: 90,
     draftOrder: 'random',
     numRounds: 16,
-    draftStarted: false
+    draftStarted: false,
+    punishmentMode: 'none'
   });
   const [draftState, setDraftState] = useState({
     started: false,
@@ -373,12 +374,28 @@ export default function Join() {
 
     socket.on("join_confirmed", ({ isCommissioner: commissionerStatus, draftSettings: settings }) => {
       setIsCommissioner(commissionerStatus);
-      setDraftSettings(settings);
+      setDraftSettings({
+        timePerPick: 90,
+        draftOrder: 'random',
+        numRounds: 16,
+        draftStarted: false,
+        punishmentMode: 'none',
+        ...settings,
+        punishmentMode: settings?.punishmentMode || 'none'
+      });
     });
 
     socket.on("room_update", ({ players, commissioner, draftSettings: settings, draftState: state, teamColors }) => {
       setRoomState({ players, commissioner, teamColors: teamColors || {} });
-      setDraftSettings(settings);
+      setDraftSettings({
+        timePerPick: 90,
+        draftOrder: 'random',
+        numRounds: 16,
+        draftStarted: false,
+        punishmentMode: 'none',
+        ...settings,
+        punishmentMode: settings?.punishmentMode || 'none'
+      });
       setDraftState(state || {
         started: false,
         finished: false,
